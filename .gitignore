@@ -1,0 +1,13 @@
+# Environment variables (contains local credentials - never commit)
+.env
+
+# Maven build output
+target/
+
+# IDE & OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.log

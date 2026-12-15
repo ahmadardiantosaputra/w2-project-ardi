@@ -1,0 +1,112 @@
+================================================================================
+BANK DIGITAL JUARACODING - CORE BANKING DATABASE AUTOMATION TEST REPORT
+================================================================================
+Timestamp : 2026-12-13T18:33:31.2987542+07:00
+Target DB : jdbc:postgresql://localhost:5434/w2_database
+Summary   : Total=15, PASSED=15, FAILED=0
+Overall   : PASS
+================================================================================
+TEST SUMMARY
+--------------------------------------------------------------------------------
+[PASS] PT-01  POSITIVE Database connectivity & non-empty core banking tables (customers=5, accounts=6, transactions=8)
+[PASS] PT-02  POSITIVE Query 1: Active accounts with balance BETWEEN 1,000,000 AND 20,000,000 (DESC) (3 row(s) validated)
+[PASS] PT-03  POSITIVE Query 2: Transactions via MOBILE_BANKING with status SUCCESS (2 row(s) validated)
+[PASS] PT-04  POSITIVE Query 3: Customers matching 'Aminah' or 'Hermawan' (case-insensitive ILIKE) (3 row(s) validated)
+[PASS] PT-05  POSITIVE Query 4: Top 2 largest TRANSFER transactions (ORDER BY amount DESC LIMIT 2) (2 row(s) validated)
+[PASS] PT-06  POSITIVE Query 5: Failed transactions with reference_number LIKE 'TRX-2026%' (3 row(s) validated)
+[PASS] PT-07  POSITIVE Audit Bonus 1: No SUCCESS transaction exceeds daily_limit or uses non-ACTIVE account (0 row(s) validated)
+[PASS] PT-08  POSITIVE Audit Bonus 2: Channel & status reconciliation summary (5 row(s) validated)
+[PASS] NT-01  NEGATIVE Reject negative account balance (balance = -50000.00) (SQLState=23514 | ERROR: new row for relation "accounts" violates check constraint "chk_accounts_balance_non_negative" Detail: Failing row contains (9, 1, 8899000001, SAVINGS, IDR, -50000.00, 25000000.00, ACTIVE, 2026-12-13 18:33:31.269779+07).)
+[PASS] NT-02  NEGATIVE Reject zero transfer amount (amount = 0.00) (SQLState=23514 | ERROR: new row for relation "transactions" violates check constraint "chk_transactions_amount_positive" Detail: Failing row contains (13, TRX-20269999-NT02, 1, 2, TRANSFER, MOBILE_BANKING, 0.00, 0.00, SUCCESS, null, 2026-12-13 18:33:31.269779+07).)
+[PASS] NT-03  NEGATIVE Reject self-transfer (source_account_id = destination_account_id) (SQLState=23514 | ERROR: new row for relation "transactions" violates check constraint "chk_transactions_distinct_accounts" Detail: Failing row contains (14, TRX-20269999-NT03, 1, 1, TRANSFER, MOBILE_BANKING, 100000.00, 0.00, SUCCESS, null, 2026-12-13 18:33:31.269779+07).)
+[PASS] NT-04  NEGATIVE Reject FAILED transaction with NULL failure_reason (SQLState=23514 | ERROR: new row for relation "transactions" violates check constraint "chk_transactions_failure_reason_consistency" Detail: Failing row contains (15, TRX-20269999-NT04, 1, 2, TRANSFER, MOBILE_BANKING, 100000.00, 0.00, FAILED, null, 2026-12-13 18:33:31.269779+07).)
+[PASS] NT-05  NEGATIVE Reject invalid NIK format (less than 16 digits) (SQLState=23514 | ERROR: new row for relation "customers" violates check constraint "chk_customers_nik_digits" Detail: Failing row contains (7, CIF-2026-9995, Anomaly User, 12345 , anomaly.nt05@juaracoding.id, +6281200009995, VERIFIED, 2026-12-13 18:33:31.269779+07).)
+[PASS] NT-06  NEGATIVE Reject duplicate transaction reference_number (UNIQUE constraint) (SQLState=23505 | ERROR: duplicate key value violates unique constraint "transactions_reference_number_key" Detail: Key (reference_number)=(TRX-20260115-0001) already exists.)
+[PASS] NT-07  NEGATIVE Reject non-existent customer_id foreign key on accounts (SQLState=23503 | ERROR: insert or update on table "accounts" violates foreign key constraint "fk_accounts_customer" Detail: Key (customer_id)=(-999999) is not present in table "customers".)
+--------------------------------------------------------------------------------
+POSITIVE TESTS (QA Validation & Audit Queries)
+--------------------------------------------------------------------------------
+[PASS] PT-01 - Database connectivity & non-empty core banking tables
+Detail: customers=5, accounts=6, transactions=8
+customers_count | accounts_count | transactions_count
+----------------+----------------+-------------------
+5               | 6              | 8                 
+(1 row(s))
+
+[PASS] PT-02 - Query 1: Active accounts with balance BETWEEN 1,000,000 AND 20,000,000 (DESC)
+Detail: 3 row(s) validated
+account_id | customer_id | account_number | account_type | currency | balance     | status
+-----------+-------------+----------------+--------------+----------+-------------+-------
+2          | 2           | 8801000002     | SAVINGS      | IDR      | 20000000.00 | ACTIVE
+1          | 1           | 8801000001     | SAVINGS      | IDR      | 15000000.00 | ACTIVE
+3          | 3           | 8801000003     | SAVINGS      | IDR      | 1000000.00  | ACTIVE
+(3 row(s))
+
+[PASS] PT-03 - Query 2: Transactions via MOBILE_BANKING with status SUCCESS
+Detail: 2 row(s) validated
+transaction_id | reference_number  | source_account_id | destination_account_id | transaction_type | channel        | amount      | fee_amount | status  | created_at            
+---------------+-------------------+-------------------+------------------------+------------------+----------------+-------------+------------+---------+-----------------------
+1              | TRX-20260115-0001 | 1                 | 2                      | TRANSFER         | MOBILE_BANKING | 2500000.00  | 2500.00    | SUCCESS | 2026-01-15 09:15:00+07
+2              | TRX-20260116-0002 | 4                 | 1                      | TRANSFER         | MOBILE_BANKING | 18000000.00 | 0.00       | SUCCESS | 2026-01-16 14:30:00+07
+(2 row(s))
+
+[PASS] PT-04 - Query 3: Customers matching 'Aminah' or 'Hermawan' (case-insensitive ILIKE)
+Detail: 3 row(s) validated
+customer_id | cif_number    | full_name            | email                        | kyc_status
+------------+---------------+----------------------+------------------------------+-----------
+1           | CIF-2026-0001 | Siti aminah          | siti.aminah@juaracoding.id   | VERIFIED  
+2           | CIF-2026-0002 | Budi HERMAWAN        | budi.hermawan@juaracoding.id | VERIFIED  
+4           | CIF-2026-0004 | aminah Putri Lestari | aminah.putri@juaracoding.id  | VERIFIED  
+(3 row(s))
+
+[PASS] PT-05 - Query 4: Top 2 largest TRANSFER transactions (ORDER BY amount DESC LIMIT 2)
+Detail: 2 row(s) validated
+transaction_id | reference_number  | source_account_id | destination_account_id | channel        | amount      | status  | created_at            
+---------------+-------------------+-------------------+------------------------+----------------+-------------+---------+-----------------------
+5              | TRX-20260119-0005 | 2                 | 4                      | MOBILE_BANKING | 30000000.00 | FAILED  | 2026-01-19 10:20:00+07
+2              | TRX-20260116-0002 | 4                 | 1                      | MOBILE_BANKING | 18000000.00 | SUCCESS | 2026-01-16 14:30:00+07
+(2 row(s))
+
+[PASS] PT-06 - Query 5: Failed transactions with reference_number LIKE 'TRX-2026%'
+Detail: 3 row(s) validated
+transaction_id | reference_number  | channel          | amount      | status | failure_reason                                                                   | created_at            
+---------------+-------------------+------------------+-------------+--------+----------------------------------------------------------------------------------+-----------------------
+5              | TRX-20260119-0005 | MOBILE_BANKING   | 30000000.00 | FAILED | Over daily transfer limit: requested Rp 30,000,000 exceeds Rp 25,000,000 limit   | 2026-01-19 10:20:00+07
+6              | TRX-20260120-0006 | MOBILE_BANKING   | 1200000.00  | FAILED | Insufficient balance: available Rp 450,000 is less than total debit Rp 1,202,500 | 2026-01-20 13:10:00+07
+7              | TRX-20260121-0007 | INTERNET_BANKING | 15000000.00 | FAILED | Over daily transfer limit: requested Rp 15,000,000 exceeds Rp 10,000,000 limit   | 2026-01-21 08:50:00+07
+(3 row(s))
+
+[PASS] PT-07 - Audit Bonus 1: No SUCCESS transaction exceeds daily_limit or uses non-ACTIVE account
+Detail: 0 row(s) validated
+transaction_id | reference_number | source_account_number | source_account_status | daily_limit | transfer_amount | transaction_status
+---------------+------------------+-----------------------+-----------------------+-------------+-----------------+-------------------
+(0 row(s))
+
+[PASS] PT-08 - Audit Bonus 2: Channel & status reconciliation summary
+Detail: 5 row(s) validated
+channel          | status  | total_transactions | total_amount | total_fees
+-----------------+---------+--------------------+--------------+-----------
+ATM              | SUCCESS | 1                  | 750000.00    | 6500.00   
+INTERNET_BANKING | FAILED  | 1                  | 15000000.00  | 2500.00   
+INTERNET_BANKING | SUCCESS | 1                  | 5000000.00   | 2500.00   
+MOBILE_BANKING   | FAILED  | 3                  | 32100000.00  | 5000.00   
+MOBILE_BANKING   | SUCCESS | 2                  | 20500000.00  | 2500.00   
+(5 row(s))
+
+--------------------------------------------------------------------------------
+NEGATIVE TESTS (Constraint Integrity Verification via Rollback/Savepoint)
+--------------------------------------------------------------------------------
+[PASS] NT-01 - Reject negative account balance (balance = -50000.00)
+  -> SQLState=23514 | ERROR: new row for relation "accounts" violates check constraint "chk_accounts_balance_non_negative" Detail: Failing row contains (9, 1, 8899000001, SAVINGS, IDR, -50000.00, 25000000.00, ACTIVE, 2026-12-13 18:33:31.269779+07).
+[PASS] NT-02 - Reject zero transfer amount (amount = 0.00)
+  -> SQLState=23514 | ERROR: new row for relation "transactions" violates check constraint "chk_transactions_amount_positive" Detail: Failing row contains (13, TRX-20269999-NT02, 1, 2, TRANSFER, MOBILE_BANKING, 0.00, 0.00, SUCCESS, null, 2026-12-13 18:33:31.269779+07).
+[PASS] NT-03 - Reject self-transfer (source_account_id = destination_account_id)
+  -> SQLState=23514 | ERROR: new row for relation "transactions" violates check constraint "chk_transactions_distinct_accounts" Detail: Failing row contains (14, TRX-20269999-NT03, 1, 1, TRANSFER, MOBILE_BANKING, 100000.00, 0.00, SUCCESS, null, 2026-12-13 18:33:31.269779+07).
+[PASS] NT-04 - Reject FAILED transaction with NULL failure_reason
+  -> SQLState=23514 | ERROR: new row for relation "transactions" violates check constraint "chk_transactions_failure_reason_consistency" Detail: Failing row contains (15, TRX-20269999-NT04, 1, 2, TRANSFER, MOBILE_BANKING, 100000.00, 0.00, FAILED, null, 2026-12-13 18:33:31.269779+07).
+[PASS] NT-05 - Reject invalid NIK format (less than 16 digits)
+  -> SQLState=23514 | ERROR: new row for relation "customers" violates check constraint "chk_customers_nik_digits" Detail: Failing row contains (7, CIF-2026-9995, Anomaly User, 12345 , anomaly.nt05@juaracoding.id, +6281200009995, VERIFIED, 2026-12-13 18:33:31.269779+07).
+[PASS] NT-06 - Reject duplicate transaction reference_number (UNIQUE constraint)
+  -> SQLState=23505 | ERROR: duplicate key value violates unique constraint "transactions_reference_number_key" Detail: Key (reference_number)=(TRX-20260115-0001) already exists.
+[PASS] NT-07 - Reject non-existent customer_id foreign key on accounts
+  -> SQLState=23503 | ERROR: insert or update on table "accounts" violates foreign key constraint "fk_accounts_customer" Detail: Key (customer_id)=(-999999) is not present in table "customers".
